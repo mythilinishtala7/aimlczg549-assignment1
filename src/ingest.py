@@ -4,7 +4,7 @@ Pulls the NYC Airbnb Open Data dataset from Kaggle (the public repository named
 in the assignment brief) and loads it into a DataFrame. Caches the download so
 that a flow running every 2 minutes does not re-pull on every run.
 
-Credentials: put KAGGLE_USERNAME and KAGGLE_KEY in .env (see .env.example).
+Credentials: put KAGGLE_API_TOKEN in .env (see .env.example).
 """
 from __future__ import annotations
 
@@ -32,19 +32,27 @@ log = logging.getLogger(__name__)
 def _load_credentials() -> None:
     """Read Kaggle credentials from .env into the environment.
 
-    kagglehub reads KAGGLE_USERNAME / KAGGLE_KEY from os.environ at call time,
-    so this must run before any kagglehub call. Raises early with an actionable
-    message rather than letting kagglehub fail with an opaque 401.
+    kagglehub resolves credentials from os.environ at call time, so this must
+    run before any kagglehub call. Raises early with an actionable message
+    rather than letting kagglehub fail with an opaque 401.
     """
     load_dotenv(PROJECT_ROOT / ".env")
-    missing = [v for v in ("KAGGLE_USERNAME", "KAGGLE_KEY") if not os.getenv(v)]
-    if missing:
-        raise RuntimeError(
-            f"Missing Kaggle credentials: {', '.join(missing)}. "
-            "Create an API token at https://www.kaggle.com/settings "
-            "(Account -> API -> Create New Token) and put the username and key "
-            "in the project's .env file. See .env.example."
-        )
+
+    # kagglehub accepts either form. The newer KGAT_ token authenticates on its
+    # own; the legacy pair needs both halves.
+    if os.getenv("KAGGLE_API_TOKEN"):
+        log.info("Authenticating to Kaggle with KAGGLE_API_TOKEN")
+        return
+    if os.getenv("KAGGLE_USERNAME") and os.getenv("KAGGLE_KEY"):
+        log.info("Authenticating to Kaggle with KAGGLE_USERNAME / KAGGLE_KEY")
+        return
+
+    raise RuntimeError(
+        "No Kaggle credentials found. Set either KAGGLE_API_TOKEN (newer "
+        "KGAT_ token) or both KAGGLE_USERNAME and KAGGLE_KEY in the project's "
+        ".env file. Create a token at https://www.kaggle.com/settings "
+        "(Settings -> API -> Create New Token). See .env.example."
+    )
 
 
 def _cache_is_fresh(path: Path, ttl_minutes: int) -> bool:
