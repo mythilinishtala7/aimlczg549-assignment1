@@ -1,22 +1,50 @@
-"""Activity 1.2 - Data ingestion.
+"""Activity 1.2 - Data ingestion from Kaggle.
 
-Downloads the NYC Airbnb listings dataset from a public URL and loads it into a
-DataFrame. Caches the download so that a flow running every 2 minutes does not
-re-fetch 7 MB on every single run.
+Pulls the NYC Airbnb Open Data dataset from Kaggle (the public repository named
+in the assignment brief) and loads it into a DataFrame. Caches the download so
+that a flow running every 2 minutes does not re-pull on every run.
+
+Credentials: put KAGGLE_USERNAME and KAGGLE_KEY in .env (see .env.example).
 """
 from __future__ import annotations
 
 import logging
+import os
+import shutil
 import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-import httpx
 import pandas as pd
+from dotenv import load_dotenv
 
-from src.config import CACHE_TTL_MINUTES, DATASET_URL, RAW_FILE
+from src.config import (
+    CACHE_TTL_MINUTES,
+    KAGGLE_CSV_NAME,
+    KAGGLE_DATASET,
+    PROJECT_ROOT,
+    RAW_FILE,
+)
 
 log = logging.getLogger(__name__)
+
+
+def _load_credentials() -> None:
+    """Read Kaggle credentials from .env into the environment.
+
+    kagglehub reads KAGGLE_USERNAME / KAGGLE_KEY from os.environ at call time,
+    so this must run before any kagglehub call. Raises early with an actionable
+    message rather than letting kagglehub fail with an opaque 401.
+    """
+    load_dotenv(PROJECT_ROOT / ".env")
+    missing = [v for v in ("KAGGLE_USERNAME", "KAGGLE_KEY") if not os.getenv(v)]
+    if missing:
+        raise RuntimeError(
+            f"Missing Kaggle credentials: {', '.join(missing)}. "
+            "Create an API token at https://www.kaggle.com/settings "
+            "(Account -> API -> Create New Token) and put the username and key "
+            "in the project's .env file. See .env.example."
+        )
 
 
 def _cache_is_fresh(path: Path, ttl_minutes: int) -> bool:
@@ -30,35 +58,47 @@ def _cache_is_fresh(path: Path, ttl_minutes: int) -> bool:
 
 
 def download_dataset(
-    url: str = DATASET_URL,
+    dataset: str = KAGGLE_DATASET,
     dest: Path = RAW_FILE,
     ttl_minutes: int = CACHE_TTL_MINUTES,
     force: bool = False,
 ) -> Path:
-    """Fetch the raw CSV to `dest`, reusing a fresh cached copy when possible."""
+    """Download the dataset from Kaggle, reusing a fresh cached copy if present."""
     if not force and _cache_is_fresh(dest, ttl_minutes):
         age_min = (time.time() - dest.stat().st_mtime) / 60
         log.info(
-            "Using cached dataset at %s (age %.1f min, %.2f MB) - skipping download",
+            "Using cached dataset at %s (age %.1f min, %.2f MB) - skipping Kaggle pull",
             dest, age_min, dest.stat().st_size / 1e6,
         )
         return dest
 
-    log.info("Downloading dataset from %s", url)
+    _load_credentials()
+    import kagglehub  # imported late, so the credential check runs first
+
+    log.info("Pulling '%s' from Kaggle", dataset)
     started = time.perf_counter()
 
-    # Write to a temp file first so an interrupted download can never leave a
-    # truncated CSV behind for the next scheduled run to read.
-    tmp = dest.with_suffix(dest.suffix + ".part")
-    with httpx.stream("GET", url, timeout=60.0, follow_redirects=True) as response:
-        response.raise_for_status()
-        with tmp.open("wb") as fh:
-            for chunk in response.iter_bytes(chunk_size=65_536):
-                fh.write(chunk)
-    tmp.replace(dest)
+    # kagglehub downloads the whole dataset into its own cache directory and
+    # returns that path; we copy the one CSV we need into data/raw/ so the rest
+    # of the pipeline has a stable, predictable location to read from.
+    download_dir = Path(kagglehub.dataset_download(dataset))
 
+    source = download_dir / KAGGLE_CSV_NAME
+    if not source.exists():
+        candidates = sorted(download_dir.rglob("*.csv"))
+        if not candidates:
+            raise FileNotFoundError(
+                f"No CSV found in the Kaggle download at {download_dir}"
+            )
+        source = candidates[0]
+        log.warning(
+            "Expected %s but found %s - using that instead",
+            KAGGLE_CSV_NAME, source.name,
+        )
+
+    shutil.copyfile(source, dest)
     log.info(
-        "Downloaded %.2f MB in %.2fs -> %s",
+        "Pulled %.2f MB from Kaggle in %.2fs -> %s",
         dest.stat().st_size / 1e6, time.perf_counter() - started, dest,
     )
     return dest
@@ -67,8 +107,7 @@ def download_dataset(
 def load_dataset(path: Path | None = None, force_download: bool = False) -> pd.DataFrame:
     """Ingest the dataset and return it as a DataFrame.
 
-    This is the single entry point for Activity 1.2; everything downstream
-    receives the DataFrame this returns.
+    Single entry point for Activity 1.2; everything downstream receives this.
     """
     path = path or download_dataset(force=force_download)
 
@@ -85,5 +124,5 @@ if __name__ == "__main__":
     logging.basicConfig(
         level=logging.INFO, format="%(asctime)s | %(levelname)-7s | %(message)s"
     )
-    frame = load_dataset()
+    frame = load_dataset(force_download=True)
     print(frame.head())

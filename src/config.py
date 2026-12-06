@@ -17,16 +17,15 @@ for _d in (DATA_RAW, DATA_PROCESSED, FIGURES, REPORTS):
 
 # --- Dataset -------------------------------------------------------------
 # NYC Airbnb Open Data (AB_NYC_2019): 48,895 listings x 16 columns.
-# Served over plain HTTPS with no credentials, which is what lets the
-# scheduled flow run unattended.
-DATASET_URL = (
-    "https://raw.githubusercontent.com/pjournal/boun01g-data-mine-r-s/"
-    "gh-pages/Assignment/AB_NYC_2019.csv"
-)
-RAW_FILE = DATA_RAW / "AB_NYC_2019.csv"
+# Sourced from Kaggle, which is the public repository the assignment names.
+# Requires API credentials - see .env.example.
+KAGGLE_DATASET = "dgomonov/new-york-city-airbnb-open-data"
+KAGGLE_CSV_NAME = "AB_NYC_2019.csv"
 
-# The flow runs every 2 minutes; re-downloading 7 MB each time is wasteful and
-# would eventually get us rate-limited. Re-fetch only if the cache is older.
+RAW_FILE = DATA_RAW / KAGGLE_CSV_NAME
+
+# The flow runs every 2 minutes; re-pulling the dataset each time is wasteful
+# and would eventually get us throttled. Re-fetch only if the cache is older.
 CACHE_TTL_MINUTES = 60
 
 # --- Modelling columns ---------------------------------------------------
