@@ -89,7 +89,21 @@ def download_dataset(
     # kagglehub downloads the whole dataset into its own cache directory and
     # returns that path; we copy the one CSV we need into data/raw/ so the rest
     # of the pipeline has a stable, predictable location to read from.
-    download_dir = Path(kagglehub.dataset_download(dataset))
+    try:
+        download_dir = Path(kagglehub.dataset_download(dataset))
+    except Exception as exc:
+        # A scheduled run should not die just because Kaggle is briefly
+        # unreachable. If we still hold any previous copy, use it and say so
+        # loudly rather than failing the flow.
+        if dest.exists() and dest.stat().st_size > 0:
+            age_min = (time.time() - dest.stat().st_mtime) / 60
+            log.warning(
+                "Kaggle pull failed (%s: %s) - falling back to STALE cache at "
+                "%s (age %.1f min). Data may be out of date.",
+                type(exc).__name__, exc, dest, age_min,
+            )
+            return dest
+        raise
 
     source = download_dir / KAGGLE_CSV_NAME
     if not source.exists():
