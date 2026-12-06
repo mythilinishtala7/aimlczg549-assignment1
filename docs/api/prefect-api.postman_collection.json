@@ -1,0 +1,517 @@
+{
+  "info": {
+    "name": "AIMLCZG549 - Prefect Cloud API (Assignment I)",
+    "description": "Sub-Objective 2: retrieving application details from Prefect Cloud's built-in REST API.\n\nSet `base_url` and `prefect_api_key` in the environment before running. Requests 2-8 retrieve application details; 9 and 10 verify the API returns correct codes for failure cases.\n\nRun the whole collection with the Postman Runner to execute every status-code test at once.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{prefect_api_key}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "deployment_id",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "01 Health check",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status code is 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test(\"Responds within 5s\", function () {",
+              "    pm.expect(pm.response.responseTime).to.be.below(5000);",
+              "});",
+              "pm.test(\"Body is JSON\", function () {",
+              "    pm.response.to.be.json;",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/health",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "health"
+          ]
+        },
+        "description": "Confirms the workspace API is reachable and authenticated."
+      }
+    },
+    {
+      "name": "02 Flows",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status code is 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test(\"Responds within 5s\", function () {",
+              "    pm.expect(pm.response.responseTime).to.be.below(5000);",
+              "});",
+              "pm.test(\"Body is JSON\", function () {",
+              "    pm.response.to.be.json;",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/flows/filter",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "flows",
+            "filter"
+          ]
+        },
+        "description": "APPLICATION DETAIL 1 - the registered flow: name, id, creation time.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"limit\": 5\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "03 Deployments and schedule",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status code is 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test(\"Responds within 5s\", function () {",
+              "    pm.expect(pm.response.responseTime).to.be.below(5000);",
+              "});",
+              "pm.test(\"Body is JSON\", function () {",
+              "    pm.response.to.be.json;",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/deployments/filter",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "deployments",
+            "filter"
+          ]
+        },
+        "description": "APPLICATION DETAIL 2 - the deployment, its version, tags, status and the 120-second interval schedule.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"limit\": 5\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "04 Flow run history",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status code is 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test(\"Responds within 5s\", function () {",
+              "    pm.expect(pm.response.responseTime).to.be.below(5000);",
+              "});",
+              "pm.test(\"Body is JSON\", function () {",
+              "    pm.response.to.be.json;",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/flow_runs/filter",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "flow_runs",
+            "filter"
+          ]
+        },
+        "description": "APPLICATION DETAIL 3 - execution history: run names, states, durations.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"limit\": 10,\n  \"sort\": \"START_TIME_DESC\",\n  \"flow_runs\": {\n    \"state\": {\n      \"type\": {\n        \"any_\": [\n          \"COMPLETED\",\n          \"RUNNING\",\n          \"FAILED\"\n        ]\n      }\n    }\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "05 Task runs",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status code is 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test(\"Responds within 5s\", function () {",
+              "    pm.expect(pm.response.responseTime).to.be.below(5000);",
+              "});",
+              "pm.test(\"Body is JSON\", function () {",
+              "    pm.response.to.be.json;",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/task_runs/filter",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "task_runs",
+            "filter"
+          ]
+        },
+        "description": "APPLICATION DETAIL 4 - per-task detail: each of the 14 pipeline stages with its own state and duration.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"limit\": 20,\n  \"sort\": \"EXPECTED_START_TIME_ASC\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "06 Logs",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status code is 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test(\"Responds within 5s\", function () {",
+              "    pm.expect(pm.response.responseTime).to.be.below(5000);",
+              "});",
+              "pm.test(\"Body is JSON\", function () {",
+              "    pm.response.to.be.json;",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/logs/filter",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "logs",
+            "filter"
+          ]
+        },
+        "description": "APPLICATION DETAIL 5 - the activity logging required by Activity 1.5.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"limit\": 20,\n  \"sort\": \"TIMESTAMP_DESC\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "07 Artifacts",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status code is 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test(\"Responds within 5s\", function () {",
+              "    pm.expect(pm.response.responseTime).to.be.below(5000);",
+              "});",
+              "pm.test(\"Body is JSON\", function () {",
+              "    pm.response.to.be.json;",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/artifacts/filter",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "artifacts",
+            "filter"
+          ]
+        },
+        "description": "APPLICATION DETAIL 6 - the 13 reports each run publishes to the dashboard (summary stats, missing values, correlations, importance).",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"limit\": 20\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "08 Single deployment by id",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status code is 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test(\"Responds within 5s\", function () {",
+              "    pm.expect(pm.response.responseTime).to.be.below(5000);",
+              "});",
+              "pm.test(\"Body is JSON\", function () {",
+              "    pm.response.to.be.json;",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/deployments/{{deployment_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "deployments",
+            "{{deployment_id}}"
+          ]
+        },
+        "description": "Path-parameter request. Set `deployment_id` from the response to 03."
+      }
+    },
+    {
+      "name": "09 FAILURE - invalid token (401)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status code is 401\", function () {",
+              "    pm.response.to.have.status(401);",
+              "});",
+              "pm.test(\"Responds within 5s\", function () {",
+              "    pm.expect(pm.response.responseTime).to.be.below(5000);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/flows/filter",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "flows",
+            "filter"
+          ]
+        },
+        "description": "Status-code verification: a bad bearer token must return 401 Unauthorized, not 200 or 500.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"limit\": 1\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "pnu_invalid_key",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "10 FAILURE - unknown id (404)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status code is 404\", function () {",
+              "    pm.response.to.have.status(404);",
+              "});",
+              "pm.test(\"Responds within 5s\", function () {",
+              "    pm.expect(pm.response.responseTime).to.be.below(5000);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/deployments/00000000-0000-0000-0000-000000000000",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "deployments",
+            "00000000-0000-0000-0000-000000000000"
+          ]
+        },
+        "description": "Status-code verification: a well-formed but non-existent UUID must return 404 Not Found."
+      }
+    }
+  ]
+}
