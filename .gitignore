@@ -13,14 +13,14 @@ __pycache__/
 # Data (raw downloads are reproducible; keep the repo light)
 data/raw/*
 !data/raw/.gitkeep
-data/processed/*
-!data/processed/.gitkeep
 
 # Generated artefacts - regenerate by running the flow
 outputs/figures/*
 !outputs/figures/.gitkeep
-outputs/reports/*
-!outputs/reports/.gitkeep
+
+# Postman workspace links - machine-specific, created on import
+.postman/
+postman/
 
 # macOS
 .DS_Store

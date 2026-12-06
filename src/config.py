@@ -8,11 +8,9 @@ from pathlib import Path
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
 DATA_RAW = PROJECT_ROOT / "data" / "raw"
-DATA_PROCESSED = PROJECT_ROOT / "data" / "processed"
 FIGURES = PROJECT_ROOT / "outputs" / "figures"
-REPORTS = PROJECT_ROOT / "outputs" / "reports"
 
-for _d in (DATA_RAW, DATA_PROCESSED, FIGURES, REPORTS):
+for _d in (DATA_RAW, FIGURES):
     _d.mkdir(parents=True, exist_ok=True)
 
 # --- Dataset -------------------------------------------------------------
