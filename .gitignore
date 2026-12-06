@@ -1,0 +1,26 @@
+# Secrets - NEVER commit
+.env
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+
+# Prefect
+.prefect/
+
+# Data (raw downloads are reproducible; keep the repo light)
+data/raw/*
+!data/raw/.gitkeep
+data/processed/*
+!data/processed/.gitkeep
+
+# Generated artefacts - regenerate by running the flow
+outputs/figures/*
+!outputs/figures/.gitkeep
+outputs/reports/*
+!outputs/reports/.gitkeep
+
+# macOS
+.DS_Store
