@@ -16,7 +16,7 @@ for _d in (DATA_RAW, FIGURES):
 # --- Dataset -------------------------------------------------------------
 # NYC Airbnb Open Data (AB_NYC_2019): 48,895 listings x 16 columns.
 # Sourced from Kaggle, which is the public repository the assignment names.
-# Requires API credentials - see .env.example.
+# Public dataset: API credentials are optional - see .env.example.
 KAGGLE_DATASET = "dgomonov/new-york-city-airbnb-open-data"
 KAGGLE_CSV_NAME = "AB_NYC_2019.csv"
 
