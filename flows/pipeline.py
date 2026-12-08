@@ -13,6 +13,7 @@ Deploy on schedule: python -m flows.deploy
 """
 from __future__ import annotations
 
+import logging
 import os
 from pathlib import Path
 
@@ -39,6 +40,9 @@ if os.getenv("PREFECT_API_URL", "").startswith("https://api.prefect.cloud") \
 # per-stage logging written in src/ shows up in the cloud dashboard without
 # those modules having to import Prefect.
 os.environ.setdefault("PREFECT_LOGGING_EXTRA_LOGGERS", "src")
+# Without an explicit level these loggers inherit WARNING, and every INFO
+# detail is dropped before it reaches the dashboard.
+logging.getLogger("src").setLevel(logging.INFO)
 
 import pandas as pd  # noqa: E402
 from prefect import flow, get_run_logger, task  # noqa: E402
