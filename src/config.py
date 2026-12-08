@@ -46,5 +46,14 @@ LOW_CARD_CATEGORICAL = ["neighbourhood_group", "room_type"]
 # feature matrix with one-hot columns.
 HIGH_CARD_CATEGORICAL = ["neighbourhood"]
 
+# --- Price model ---------------------------------------------------------
+# The business case predicts price from what is known when a listing is
+# created, so columns that only exist after it has been live are excluded.
+NOT_KNOWN_AT_CREATION = [
+    "number_of_reviews",
+    "reviews_per_month",
+    "calculated_host_listings_count",
+]
+
 # Identifier / free-text columns that carry no modelling signal.
 DROP_COLUMNS = ["id", "name", "host_id", "host_name", "last_review"]

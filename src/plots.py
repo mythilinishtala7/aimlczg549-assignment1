@@ -197,8 +197,8 @@ def plot_feature_importance(importance: pd.DataFrame, top_n: int = 12) -> Path:
                     xytext=(6, 0), textcoords="offset points",
                     va="center", fontsize=9, color=TEXT_SECONDARY)
 
-    ax.set_title(f"What drives nightly price (top {len(top)} features)")
-    ax.set_xlabel("Random forest importance")
+    ax.set_title("What drives nightly price")
+    ax.set_xlabel("Permutation importance (drop in test R²)")
     ax.set_xlim(0, top.importance.max() * 1.18)
     ax.grid(axis="y", visible=False)
     return _save(fig, "b4_feature_importance")
