@@ -13,6 +13,7 @@ Deploy on schedule: python -m flows.deploy
 """
 from __future__ import annotations
 
+import logging
 import os
 from pathlib import Path
 
@@ -39,6 +40,9 @@ if os.getenv("PREFECT_API_URL", "").startswith("https://api.prefect.cloud") \
 # per-stage logging written in src/ shows up in the cloud dashboard without
 # those modules having to import Prefect.
 os.environ.setdefault("PREFECT_LOGGING_EXTRA_LOGGERS", "src")
+# Without an explicit level these loggers inherit WARNING, and every INFO
+# detail is dropped before it reaches the dashboard.
+logging.getLogger("src").setLevel(logging.INFO)
 
 import pandas as pd  # noqa: E402
 from prefect import flow, get_run_logger, task  # noqa: E402
@@ -162,11 +166,14 @@ def encode(df: pd.DataFrame) -> pd.DataFrame:
 
 
 @task(name="1.4e Rank feature importance")
-def importance(encoded: pd.DataFrame) -> pd.DataFrame:
-    report = eda.feature_importance(encoded)
+def importance(encoded: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
+    report, metrics = eda.feature_importance(encoded)
     _publish_table(report, "feature-importance",
-                   "Random forest impurity-based importance, ranked")
-    return report
+                   "Permutation importance on unseen listings, with impurity "
+                   "importance for comparison")
+    _publish_table(pd.DataFrame([metrics]), "model-evaluation",
+                   "Price model scores on training and test data")
+    return report, metrics
 
 
 @task(name="1.4f Render visualisations")
@@ -210,7 +217,8 @@ def visualise(df: pd.DataFrame, corr: pd.DataFrame,
 # --- Run summary ---------------------------------------------------------
 @task(name="Publish run summary")
 def publish_summary(rows: int, cols: int, missing: pd.DataFrame,
-                    imp: pd.DataFrame, figures: list[str]) -> None:
+                    imp: pd.DataFrame, metrics: dict,
+                    figures: list[str]) -> None:
     top = imp.head(3)
     bullets = "\n".join(
         f"- **{r.feature}** — {r.importance:.3f}" for r in top.itertuples()
@@ -226,6 +234,10 @@ def publish_summary(rows: int, cols: int, missing: pd.DataFrame,
             f"- Missing values found before imputation: **{total_missing:,}**\n"
             f"- Figures rendered: **{len(figures)}**\n\n"
             "### Top price drivers\n\n" + bullets
+            + "\n\n### Price model on unseen listings\n\n"
+            f"- Test R² (log price): **{metrics['test_r2']:.2f}**\n"
+            f"- Typical error: **${metrics['test_mae_usd']:.0f}** "
+            f"(guessing the median: ${metrics['baseline_mae_usd']:.0f})\n"
         ),
         description="Headline numbers for this run",
     )
@@ -254,11 +266,11 @@ def airbnb_pricing_pipeline() -> None:
     categorical_associations(imputed)
     bin_target(imputed)
     encoded = encode(imputed)
-    imp = importance(encoded)
+    imp, metrics = importance(encoded)
 
     figures = visualise(imputed, corr, imp)
 
-    publish_summary(len(imputed), imputed.shape[1], missing, imp, figures)
+    publish_summary(len(imputed), imputed.shape[1], missing, imp, metrics, figures)
     logger.info("Pipeline complete: %d rows, %d figures",
                 len(imputed), len(figures))
 

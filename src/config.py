@@ -16,7 +16,7 @@ for _d in (DATA_RAW, FIGURES):
 # --- Dataset -------------------------------------------------------------
 # NYC Airbnb Open Data (AB_NYC_2019): 48,895 listings x 16 columns.
 # Sourced from Kaggle, which is the public repository the assignment names.
-# Requires API credentials - see .env.example.
+# Public dataset: API credentials are optional - see .env.example.
 KAGGLE_DATASET = "dgomonov/new-york-city-airbnb-open-data"
 KAGGLE_CSV_NAME = "AB_NYC_2019.csv"
 
@@ -45,6 +45,15 @@ LOW_CARD_CATEGORICAL = ["neighbourhood_group", "room_type"]
 # 221 distinct values -> frequency encoded instead, to avoid exploding the
 # feature matrix with one-hot columns.
 HIGH_CARD_CATEGORICAL = ["neighbourhood"]
+
+# --- Price model ---------------------------------------------------------
+# The business case predicts price from what is known when a listing is
+# created, so columns that only exist after it has been live are excluded.
+NOT_KNOWN_AT_CREATION = [
+    "number_of_reviews",
+    "reviews_per_month",
+    "calculated_host_listings_count",
+]
 
 # Identifier / free-text columns that carry no modelling signal.
 DROP_COLUMNS = ["id", "name", "host_id", "host_name", "last_review"]

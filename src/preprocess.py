@@ -71,10 +71,27 @@ def impute_numeric(
     Median is the default because the numeric columns here are heavily
     right-skewed (price, minimum_nights, reviews_per_month), where the mean
     would be dragged upward by outliers.
+
+    The exception is `reviews_per_month` for a listing with no reviews at all:
+    its true value is 0, so the median would invent review activity.
     """
     df = df.copy()
     numeric_cols = df.select_dtypes(include="number").columns
     rows = []
+
+    if {"reviews_per_month", "number_of_reviews"} <= set(df.columns):
+        never = df["reviews_per_month"].isna() & (df["number_of_reviews"] == 0)
+        if never.any():
+            df.loc[never, "reviews_per_month"] = 0.0
+            rows.append({
+                "column": "reviews_per_month",
+                "values_imputed": int(never.sum()),
+                "pct_of_rows": round(never.sum() / len(df) * 100, 2),
+                "strategy": "zero (never reviewed)",
+                "fill_value": 0.0,
+            })
+            log.info("Set 'reviews_per_month' to 0 for %d never-reviewed listings",
+                     int(never.sum()))
 
     for col in numeric_cols:
         n_missing = int(df[col].isna().sum())

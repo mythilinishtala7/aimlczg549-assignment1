@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "AIMLCZG549 - Prefect Cloud API (Assignment I)",
-    "description": "Sub-Objective 2: retrieving application details from Prefect Cloud's built-in REST API.\n\nSet `base_url` and `prefect_api_key` in the environment before running. Requests 2-8 retrieve application details; 9 and 10 verify the API returns correct codes for failure cases.\n\nRun the whole collection with the Postman Runner to execute every status-code test at once.",
+    "description": "Sub-Objective 2: retrieving application details from Prefect Cloud's built-in REST API.\n\nSet `base_url` and `prefect_api_key` in the environment, then run the requests in order: 03 and 04 fill in the ids used later. Requests 2-8 retrieve application details; 9-11 check failure codes; 12 starts a run.\n\nRun the whole collection with the Postman Runner to execute every status-code test at once.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -110,7 +110,7 @@
         "description": "APPLICATION DETAIL 1 - the registered flow: name, id, creation time.",
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"limit\": 5\n}",
+          "raw": "{\n  \"limit\": 5,\n  \"flows\": {\n    \"name\": {\n      \"any_\": [\n        \"airbnb-pricing-pipeline\"\n      ]\n    }\n  }\n}",
           "options": {
             "raw": {
               "language": "json"
@@ -135,7 +135,10 @@
               "});",
               "pm.test(\"Body is JSON\", function () {",
               "    pm.response.to.be.json;",
-              "});"
+              "});",
+              "if (pm.response.code === 200 && pm.response.json().length) {",
+              "    pm.environment.set(\"deployment_id\", pm.response.json()[0].id);",
+              "}"
             ]
           }
         }
@@ -161,7 +164,7 @@
         "description": "APPLICATION DETAIL 2 - the deployment, its version, tags, status and the 120-second interval schedule.",
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"limit\": 5\n}",
+          "raw": "{\n  \"limit\": 5,\n  \"deployments\": {\n    \"name\": {\n      \"any_\": [\n        \"airbnb-pricing-every-2-min\"\n      ]\n    }\n  }\n}",
           "options": {
             "raw": {
               "language": "json"
@@ -186,7 +189,10 @@
               "});",
               "pm.test(\"Body is JSON\", function () {",
               "    pm.response.to.be.json;",
-              "});"
+              "});",
+              "if (pm.response.code === 200 && pm.response.json().length) {",
+              "    pm.environment.set(\"flow_run_id\", pm.response.json()[0].id);",
+              "}"
             ]
           }
         }
@@ -212,7 +218,7 @@
         "description": "APPLICATION DETAIL 3 - execution history: run names, states, durations.",
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"limit\": 10,\n  \"sort\": \"START_TIME_DESC\",\n  \"flow_runs\": {\n    \"state\": {\n      \"type\": {\n        \"any_\": [\n          \"COMPLETED\",\n          \"RUNNING\",\n          \"FAILED\"\n        ]\n      }\n    }\n  }\n}",
+          "raw": "{\n  \"limit\": 10,\n  \"sort\": \"START_TIME_DESC\",\n  \"deployments\": {\n    \"name\": {\n      \"any_\": [\n        \"airbnb-pricing-every-2-min\"\n      ]\n    }\n  },\n  \"flow_runs\": {\n    \"state\": {\n      \"type\": {\n        \"any_\": [\n          \"COMPLETED\"\n        ]\n      }\n    }\n  }\n}",
           "options": {
             "raw": {
               "language": "json"
@@ -263,7 +269,7 @@
         "description": "APPLICATION DETAIL 4 - per-task detail: each of the 14 pipeline stages with its own state and duration.",
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"limit\": 20,\n  \"sort\": \"EXPECTED_START_TIME_ASC\"\n}",
+          "raw": "{\n  \"limit\": 20,\n  \"sort\": \"EXPECTED_START_TIME_ASC\",\n  \"task_runs\": {\n    \"flow_run_id\": {\n      \"any_\": [\n        \"{{flow_run_id}}\"\n      ]\n    }\n  }\n}",
           "options": {
             "raw": {
               "language": "json"
@@ -314,7 +320,7 @@
         "description": "APPLICATION DETAIL 5 - the activity logging required by Activity 1.5.",
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"limit\": 20,\n  \"sort\": \"TIMESTAMP_DESC\"\n}",
+          "raw": "{\n  \"limit\": 50,\n  \"sort\": \"TIMESTAMP_ASC\",\n  \"logs\": {\n    \"flow_run_id\": {\n      \"any_\": [\n        \"{{flow_run_id}}\"\n      ]\n    }\n  }\n}",
           "options": {
             "raw": {
               "language": "json"
@@ -365,7 +371,7 @@
         "description": "APPLICATION DETAIL 6 - the 13 reports each run publishes to the dashboard (summary stats, missing values, correlations, importance).",
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"limit\": 20\n}",
+          "raw": "{\n  \"limit\": 20,\n  \"artifacts\": {\n    \"flow_run_id\": {\n      \"any_\": [\n        \"{{flow_run_id}}\"\n      ]\n    }\n  }\n}",
           "options": {
             "raw": {
               "language": "json"
@@ -413,7 +419,7 @@
             "{{deployment_id}}"
           ]
         },
-        "description": "Path-parameter request. Set `deployment_id` from the response to 03."
+        "description": "Path-parameter request. `deployment_id` is filled in by request 03."
       }
     },
     {
@@ -511,6 +517,97 @@
           ]
         },
         "description": "Status-code verification: a well-formed but non-existent UUID must return 404 Not Found."
+      }
+    },
+    {
+      "name": "11 FAILURE - invalid body (422)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status code is 422\", function () {",
+              "    pm.response.to.have.status(422);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/flow_runs/filter",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "flow_runs",
+            "filter"
+          ]
+        },
+        "description": "Status-code verification: a malformed filter must return 422.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"limit\": \"many\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "12 Start a flow run (201)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status code is 201\", function () {",
+              "    pm.response.to.have.status(201);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/deployments/{{deployment_id}}/create_flow_run",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "deployments",
+            "{{deployment_id}}",
+            "create_flow_run"
+          ]
+        },
+        "description": "Creates a new flow run of the deployment and returns 201 Created.",
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
       }
     }
   ]

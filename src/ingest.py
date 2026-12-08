@@ -4,7 +4,7 @@ Pulls the NYC Airbnb Open Data dataset from Kaggle (the public repository named
 in the assignment brief) and loads it into a DataFrame. Caches the download so
 that a flow running every 2 minutes does not re-pull on every run.
 
-Credentials: put KAGGLE_API_TOKEN in .env (see .env.example).
+Credentials are optional for this public dataset (see .env.example).
 """
 from __future__ import annotations
 
@@ -30,29 +30,20 @@ log = logging.getLogger(__name__)
 
 
 def _load_credentials() -> None:
-    """Read Kaggle credentials from .env into the environment.
+    """Read optional Kaggle credentials from .env into the environment.
 
     kagglehub resolves credentials from os.environ at call time, so this must
-    run before any kagglehub call. Raises early with an actionable message
-    rather than letting kagglehub fail with an opaque 401.
+    run before any kagglehub call. This dataset is public, so a missing token
+    is not an error: kagglehub downloads it anonymously.
     """
     load_dotenv(PROJECT_ROOT / ".env")
 
-    # kagglehub accepts either form. The newer KGAT_ token authenticates on its
-    # own; the legacy pair needs both halves.
     if os.getenv("KAGGLE_API_TOKEN"):
         log.info("Authenticating to Kaggle with KAGGLE_API_TOKEN")
-        return
-    if os.getenv("KAGGLE_USERNAME") and os.getenv("KAGGLE_KEY"):
+    elif os.getenv("KAGGLE_USERNAME") and os.getenv("KAGGLE_KEY"):
         log.info("Authenticating to Kaggle with KAGGLE_USERNAME / KAGGLE_KEY")
-        return
-
-    raise RuntimeError(
-        "No Kaggle credentials found. Set either KAGGLE_API_TOKEN (newer "
-        "KGAT_ token) or both KAGGLE_USERNAME and KAGGLE_KEY in the project's "
-        ".env file. Create a token at https://www.kaggle.com/settings "
-        "(Settings -> API -> Create New Token). See .env.example."
-    )
+    else:
+        log.info("No Kaggle credentials set - downloading the public dataset anonymously")
 
 
 def _cache_is_fresh(path: Path, ttl_minutes: int) -> bool:
@@ -81,7 +72,7 @@ def download_dataset(
         return dest
 
     _load_credentials()
-    import kagglehub  # imported late, so the credential check runs first
+    import kagglehub  # imported late, so .env is loaded first
 
     log.info("Pulling '%s' from Kaggle", dataset)
     started = time.perf_counter()

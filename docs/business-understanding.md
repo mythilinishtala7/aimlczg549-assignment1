@@ -49,11 +49,10 @@ recommendations slightly low.
 
 The pipeline answers the analytical question directly:
 
-1. **Location dominates.** `longitude` (0.260) and `latitude` (0.199) are the top
-   two features by random-forest importance — together 46% of the total. The
-   borough dummy variables score near zero, because coordinates already encode
-   borough at finer resolution. *Location, location, location* is quantitatively
-   true in this dataset.
+1. **Room type matters most, then location.** Shuffling room type on unseen
+   listings lowers the model's R² by 0.61; shuffling all location columns
+   together lowers it by 0.38. Availability (0.10) and minimum stay (0.05)
+   matter much less.
 
 2. **No single number predicts price.** The strongest correlation between price
    and any numeric feature is longitude at r = −0.15. Linear methods on these
@@ -64,8 +63,24 @@ The pipeline answers the analytical question directly:
    3.5× spread.
 
 4. **A fifth of listings have never been reviewed.** 10,052 rows have no
-   `reviews_per_month`. Since these are disproportionately new listings, they
-   are exactly the population the pricing feature most needs to serve.
+   `reviews_per_month`, all with zero reviews, so the pipeline records them as
+   0. New listings are exactly the population the pricing feature most needs to
+   serve, which is why the price model uses no review data.
+
+## How good is the price model
+
+Judged on 20% of listings it never saw, predicting log price:
+
+| Measure | Value |
+|---|---|
+| R² on training listings | 0.74 |
+| R² on unseen listings | 0.57 |
+| Average error | $57 per night |
+| Average error when always guessing the median | $83 per night |
+
+This is enough to show what drives price, not to set prices unaided. Measured
+in dollars rather than log price, R² is only about 0.17, because a few very
+expensive listings are badly under-predicted.
 
 ## Dataset
 

@@ -17,10 +17,13 @@ import logging
 import numpy as np
 import pandas as pd
 from sklearn.ensemble import RandomForestRegressor
+from sklearn.metrics import mean_absolute_error, r2_score
+from sklearn.model_selection import train_test_split
 
 from src.config import (
     HIGH_CARD_CATEGORICAL,
     LOW_CARD_CATEGORICAL,
+    NOT_KNOWN_AT_CREATION,
     NUMERIC_FEATURES,
     TARGET,
 )
@@ -182,32 +185,90 @@ def encode_features(df: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
 
 
 # --- Feature importance --------------------------------------------------
-def feature_importance(
-    df: pd.DataFrame, target: str = TARGET, n_estimators: int = 60
-) -> pd.DataFrame:
-    """Rank features by a random forest's impurity-based importance.
+LOCATION_COLUMNS = ("latitude", "longitude", "neighbourhood")
 
-    Trees are scale-invariant, so this deliberately runs on the un-normalised
-    frame - the StandardScaler step in preprocessing would change nothing here.
+
+def _feature_group(column: str) -> str:
+    """Map an encoded column back to the listing attribute it came from."""
+    if column.startswith(LOCATION_COLUMNS):
+        return "location"
+    if column.startswith("room_type"):
+        return "room_type"
+    return column
+
+
+def feature_importance(
+    df: pd.DataFrame, target: str = TARGET, n_estimators: int = 60,
+    n_repeats: int = 5,
+) -> tuple[pd.DataFrame, dict]:
+    """Rank listing attributes by how much a price model depends on them.
+
+    The model predicts log price, so a few very expensive listings do not
+    dominate the fit, and is judged on a 20% test split it never saw.
+
+    Two measures are reported per attribute, with its encoded columns taken
+    together:
+      importance          - drop in test R^2 when the attribute is shuffled
+      impurity_importance - the random forest's built-in score (training data)
+
+    Trees are scale-invariant, so this runs on the un-normalised frame.
     """
-    features = df.select_dtypes(include="number").drop(columns=[target], errors="ignore")
-    y = df[target]
+    features = df.select_dtypes(include="number").drop(
+        columns=[target, *NOT_KNOWN_AT_CREATION], errors="ignore"
+    )
+    y = np.log1p(df[target])
+    X_train, X_test, y_train, y_test = train_test_split(
+        features, y, test_size=0.2, random_state=42
+    )
 
     model = RandomForestRegressor(
         n_estimators=n_estimators,
         max_depth=16,
+        min_samples_leaf=5,
         random_state=42,
         n_jobs=-1,
     )
-    model.fit(features, y)
+    model.fit(X_train, y_train)
 
-    report = pd.DataFrame({
-        "feature": features.columns,
-        "importance": model.feature_importances_.round(5),
-    }).sort_values("importance", ascending=False, ignore_index=True)
+    predicted = model.predict(X_test)
+    test_r2 = float(r2_score(y_test, predicted))
+    price = np.expm1(y_test)
+    metrics = {
+        "train_r2": round(float(model.score(X_train, y_train)), 4),
+        "test_r2": round(test_r2, 4),
+        "test_mae_usd": round(float(mean_absolute_error(price, np.expm1(predicted))), 2),
+        "baseline_mae_usd": round(float(mean_absolute_error(
+            price, np.full(len(price), np.expm1(y_train).median()))), 2),
+    }
 
-    log.info("Feature importance from RandomForest (%d trees, R^2 on train = %.4f):",
-             n_estimators, model.score(features, y))
+    groups: dict[str, list[str]] = {}
+    for column in features.columns:
+        groups.setdefault(_feature_group(column), []).append(column)
+
+    rng = np.random.default_rng(42)
+    impurity = pd.Series(model.feature_importances_, index=features.columns)
+    rows = []
+    for name, columns in groups.items():
+        drops = []
+        for _ in range(n_repeats):
+            shuffled = X_test.copy()
+            order = rng.permutation(len(shuffled))
+            shuffled[columns] = shuffled[columns].to_numpy()[order]
+            drops.append(test_r2 - r2_score(y_test, model.predict(shuffled)))
+        rows.append({
+            "feature": name,
+            "importance": round(float(np.mean(drops)), 5),
+            "impurity_importance": round(float(impurity[columns].sum()), 5),
+        })
+    report = pd.DataFrame(rows).sort_values(
+        "importance", ascending=False, ignore_index=True
+    )
+
+    log.info("Price model on log price: train R^2 = %.4f, test R^2 = %.4f, "
+             "test error $%.2f (always guessing the median: $%.2f)",
+             metrics["train_r2"], metrics["test_r2"],
+             metrics["test_mae_usd"], metrics["baseline_mae_usd"])
     for row in report.itertuples():
-        log.info("  %-34s %.5f", row.feature, row.importance)
-    return report
+        log.info("  %-24s permutation %.5f   impurity %.5f",
+                 row.feature, row.importance, row.impurity_importance)
+    return report, metrics
