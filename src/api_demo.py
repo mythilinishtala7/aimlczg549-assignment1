@@ -42,6 +42,10 @@ FLOW_NAME = "airbnb-pricing-pipeline"
 DEPLOYMENT_NAME = "airbnb-pricing-every-2-min"
 THIS_DEPLOYMENT = {"deployments": {"name": {"any_": [DEPLOYMENT_NAME]}}}
 
+# Matches nothing: used before the first run exists, so that other projects'
+# runs are never shown, and for the 404 check.
+NO_ID = "00000000-0000-0000-0000-000000000000"
+
 PASS, FAIL = "PASS", "FAIL"
 
 
@@ -128,7 +132,7 @@ def main(trigger: bool = False) -> int:
     _section(5, "Task runs within a flow run", "POST", "/task_runs/filter")
     code, body, verdict = _call("POST", "/task_runs/filter", 200, {
         "limit": 20, "sort": "EXPECTED_START_TIME_ASC",
-        **({"task_runs": {"flow_run_id": {"any_": [run_id]}}} if run_id else {}),
+        "task_runs": {"flow_run_id": {"any_": [run_id or NO_ID]}},
     })
     print(f"   HTTP {code} [{verdict}]   {len(body)} task run(s)")
     for t in body[:16]:
@@ -140,7 +144,7 @@ def main(trigger: bool = False) -> int:
     _section(6, "Logged activity detail", "POST", "/logs/filter")
     code, body, verdict = _call("POST", "/logs/filter", 200, {
         "limit": 10, "sort": "TIMESTAMP_DESC",
-        **({"logs": {"flow_run_id": {"any_": [run_id]}}} if run_id else {}),
+        "logs": {"flow_run_id": {"any_": [run_id or NO_ID]}},
     })
     print(f"   HTTP {code} [{verdict}]   {len(body)} log line(s)")
     for entry in body[:8]:
@@ -151,7 +155,7 @@ def main(trigger: bool = False) -> int:
     _section(7, "Artifacts published by the pipeline", "POST", "/artifacts/filter")
     code, body, verdict = _call("POST", "/artifacts/filter", 200, {
         "limit": 20,
-        **({"artifacts": {"flow_run_id": {"any_": [run_id]}}} if run_id else {}),
+        "artifacts": {"flow_run_id": {"any_": [run_id or NO_ID]}},
     })
     print(f"   HTTP {code} [{verdict}]   {len(body)} artifact(s)")
     for art in sorted(body, key=lambda a: a.get("key") or ""):
